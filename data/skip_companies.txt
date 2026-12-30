@@ -1,0 +1,2 @@
+# Companies to leave out of the report, one per line (lowercase part of the name).
+# Example: a company that rejected you or that you never want to work for.

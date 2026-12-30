@@ -1,0 +1,230 @@
+# Job radar profile: what to search for and how to score it.
+# Edit this file to change searches or weights. No code changes needed.
+# Terms match whole words; a * at the end matches any ending (daten* = Datenanalyse).
+
+search:
+  days_first_run: 7        # how far back the very first run looks
+  days_daily: 2            # daily runs look back 2 days (overlap is fine, seen jobs are skipped)
+  max_age_days: 14        # never report jobs posted longer ago than this
+  min_score: 4             # jobs below this score are not reported
+  max_report: 25           # most jobs in one daily report
+  max_details: 80          # most job pages opened for full text per run
+
+  # Bundesagentur für Arbeit: each query runs at each location
+  ba_queries:
+    - Werkstudent Data
+    - Werkstudent KI
+    - Werkstudent IT
+    - Werkstudent Projektmanagement
+    - Werkstudent Software
+    - Werkstudent Informatik
+    - Working Student
+  ba_locations:
+    - {wo: Koblenz, umkreis: 50}
+    - {wo: Bonn, umkreis: 25}
+    - {wo: Köln, umkreis: 25}
+  ba_remote_queries:        # searched Germany-wide, home office only
+    - Werkstudent
+    - Working Student
+
+# A job must look like a student job to be kept at all
+student_terms:
+  - werkstudent*
+  - working student
+  - studentische hilfskraft
+  - studentische aushilfe
+  - student assistant
+  - student job
+  - studentenjob
+
+# Any of these anywhere -> job is dropped
+hard_excludes:
+  - pflichtpraktikum
+  - pflicht-praktikum
+  - mandatory internship
+  - compulsory internship
+  - bundeswehr
+  - sicherheitsüberprüfung
+  - sicherheitsueberpruefung
+  - security clearance
+  - minijob
+
+# Any of these in the TITLE -> job is dropped
+title_excludes:
+  - praktik*
+  - internship
+  - intern
+  - abschlussarbeit
+  - masterarbeit
+  - bachelorarbeit
+  - thesis
+  - senior
+  - head of
+  - teamleiter
+  - teamlead
+  - ausbildung
+  - duales studium
+  - verkauf*
+  - lager*
+  - kommissionier*
+  - pflege*
+  - gastro*
+  - nachhilfe
+
+# Field keywords: title match counts 3 points, description match 1 (capped per field)
+fields:
+  Data/AI:
+    - data
+    - daten*
+    - künstliche intelligenz
+    - ki
+    - ai
+    - artificial intelligence
+    - machine learning
+    - analytics
+    - business intelligence
+    - power bi
+    - llm
+    - generative
+    - genai
+    - data science
+    - automatisier*
+    - automation
+  IT PM/PMO:
+    - projektmanag*
+    - project management
+    - projektmanager
+    - project manager
+    - pmo
+    - product owner
+    - product management
+    - produktmanagement
+    - scrum
+    - agile
+    - it-projekt
+    - prozessmanagement
+    - process
+    - digitalisier*
+    - digitalization
+    - digital transformation
+  IT Support:
+    - it-support
+    - it support
+    - service desk
+    - servicedesk
+    - helpdesk
+    - it-administration
+    - systemadministration
+    - first level
+    - 1st level
+    - 2nd level
+    - client management
+  Software Dev:
+    - software*
+    - entwickl*
+    - developer
+    - development
+    - backend
+    - frontend
+    - full stack
+    - fullstack
+    - python
+    - typescript
+    - java
+    - devops
+    - cloud
+
+# Skills he has: each one found in the description adds 0.5 (max 3)
+skills:
+  - python
+  - sql
+  - fastapi
+  - docker
+  - git
+  - github
+  - ci/cd
+  - google cloud
+  - jira
+  - confluence
+  - sharepoint
+  - scrum
+  - agile
+  - machine learning
+  - scikit
+  - llm
+  - rag
+  - chatgpt
+  - excel
+  - power bi
+  - databricks
+  - spark
+
+# German required -> big penalty (he has A2)
+german_required:
+  - fließend deutsch
+  - fliessend deutsch
+  - fließende deutschkenntnisse
+  - fliessende deutschkenntnisse
+  - verhandlungssicher
+  - sehr gute deutschkenntnisse
+  - sehr gute deutsch
+  - deutsch auf c1
+  - deutsch (c1
+  - deutsch c1
+  - deutsch auf muttersprach
+  - deutsch als muttersprache
+  - muttersprachliche deutsch
+  - fluent german
+  - fluent in german
+  - german (c1
+  - german c1
+  - business fluent german
+  - business-fluent german
+  - native german
+  - excellent german
+  - very good german
+  - german (fluent
+  - "german: fluent"
+
+english_friendly:
+  - english is our working language
+  - working language is english
+  - english-speaking
+  - english speaking
+  - international team
+  - no german required
+  - german is a plus
+  - german is not required
+  - german not required
+  - german skills are a plus
+  - basic german
+
+locations:
+  near:      # +3
+    - koblenz
+    - neuwied
+    - andernach
+    - boppard
+    - lahnstein
+    - mayen
+    - montabaur
+    - bendorf
+    - vallendar
+  reachable: # +2
+    - bonn
+    - köln
+    - koeln
+    - cologne
+    - siegburg
+    - sankt augustin
+    - leverkusen
+    - mainz
+    - wiesbaden
+    - limburg
+  remote_terms: # +3
+    - remote
+    - home office
+    - homeoffice
+    - mobiles arbeiten
+    - mobile work
+    - hybrid

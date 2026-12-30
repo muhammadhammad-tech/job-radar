@@ -1,0 +1,68 @@
+name: Daily job radar
+
+on:
+  schedule:
+    - cron: "17 5 * * *"     # every day at 06:17 Berlin time (winter), 07:17 (summer)
+  workflow_dispatch:          # "Run workflow" button for a run right now
+    inputs:
+      days:
+        description: "Look back this many days (empty = automatic)"
+        required: false
+
+permissions:
+  contents: write   # save seen jobs and reports back to the repo
+  issues: write     # post the daily list as an issue (GitHub emails you)
+
+concurrency:
+  group: radar
+  cancel-in-progress: false
+
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Tests
+        run: python -m pytest -q
+
+      - name: Find and score new jobs
+        run: |
+          if [ -n "${{ github.event.inputs.days }}" ]; then
+            python -m radar.main --days "${{ github.event.inputs.days }}"
+          else
+            python -m radar.main
+          fi
+
+      - name: Save what was seen
+        run: |
+          git config user.name "job-radar-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data results
+          git commit -m "Job radar $(date +%F)" || echo "Nothing new to save"
+          git push
+
+      - name: Post today's list as an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(cat results/count.txt)
+          if [ "$n" -gt 0 ]; then
+            gh label create jobs --color 1F6FEB --description "Daily job radar" 2>/dev/null || true
+            gh issue create \
+              --title "Job radar $(date +%F): $n new match$( [ "$n" -gt 1 ] && echo es )" \
+              --body-file results/latest.md \
+              --label jobs \
+              --assignee "${{ github.repository_owner }}"
+          else
+            echo "No new matches today, no issue posted."
+          fi
