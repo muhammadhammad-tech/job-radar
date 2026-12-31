@@ -29,8 +29,11 @@ def score(job: Job, cfg: dict) -> Result:
                  f"{clean(' '.join(job.extra.get('job_types', [])))}"
 
     # 1. Hard filters
-    if not found(everything, cfg["student_terms"]):
+    kind = f"{title} {clean(' '.join(job.extra.get('job_types', [])))}"
+    if not found(kind, cfg["student_terms"]):          # title or job type, not just the ad text
         return Result(job, False, dropped_because="not a student job")
+    if found(f"{place} {clean(job.url)}", cfg.get("outside_germany", [])):
+        return Result(job, False, dropped_because="outside Germany")
     hit = found(title, cfg["title_excludes"])
     if hit:
         return Result(job, False, dropped_because=f"title: {hit[0]}")
@@ -40,10 +43,12 @@ def score(job: Job, cfg: dict) -> Result:
 
     r = Result(job, True)
 
-    # 2. Field fit (title counts more than description), capped per field
+    # 2. Field fit: a field counts if the title names it, or the ad names 3+ of its keywords
     for name, terms in cfg["fields"].items():
         t, d = found(title, terms), found(desc, terms)
-        pts = min(3 * len(t) + 1 * len(d), 6)
+        if not t and len(d) < 3:
+            continue
+        pts = min(3 * len(t) + min(len(d), 3), 6)
         if pts >= 2:
             r.fields.append(name)
             r.score += pts

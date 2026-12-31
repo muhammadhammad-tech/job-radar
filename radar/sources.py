@@ -34,17 +34,33 @@ class Job:
     extra: dict = field(default_factory=dict)
 
 
-def _get(session: requests.Session, url: str, **kw) -> dict | None:
+# What each source answered in this run, saved to data/source_status.json for checking
+STATUS: dict[str, dict] = {}
+
+
+def _note(name: str, **kw) -> None:
+    STATUS.setdefault(name, {}).update(kw)
+
+
+def _get(session: requests.Session, url: str, name: str = "", **kw) -> dict | None:
     for attempt in range(3):
         try:
             r = session.get(url, timeout=30, **kw)
+            if name:
+                _note(name, last_http=r.status_code, last_url=r.url[:200])
             if r.status_code == 429:
                 time.sleep(5 * (attempt + 1))
                 continue
+            if r.status_code in (401, 403, 404):
+                if name:
+                    _note(name, error_body=r.text[:300])
+                return None          # retrying will not help
             r.raise_for_status()
             return r.json()
         except (requests.RequestException, ValueError) as e:
             log.warning("GET %s failed (%s), try %d", url, e, attempt + 1)
+            if name:
+                _note(name, error=str(e)[:300])
             time.sleep(2 * (attempt + 1))
     return None
 
@@ -52,22 +68,41 @@ def _get(session: requests.Session, url: str, **kw) -> dict | None:
 # ---------- Bundesagentur für Arbeit ----------
 
 def ba_job_from_item(item: dict) -> Job | None:
+    """Works for the v4 and v6 search answers (field names differ a little)."""
     refnr = item.get("refnr") or item.get("referenznummer")
     if not refnr:
         return None
-    place = item.get("arbeitsort") or {}
+    place = item.get("arbeitsort") or (item.get("arbeitsorte") or [{}])[0] or {}
     location = ", ".join(x for x in [place.get("ort"), place.get("region")] if x)
+    company = item.get("arbeitgeber") or item.get("arbeitgeberName") or ""
+    if isinstance(company, dict):
+        company = company.get("name") or ""
+    posted = (item.get("aktuelleVeroeffentlichungsdatum") or item.get("veroeffentlichungsdatum")
+              or item.get("eintrittsdatum") or "")[:10]
     url = item.get("externeUrl") or f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{refnr}"
     return Job(
         id=f"ba:{refnr}",
         source="Bundesagentur",
-        title=item.get("titel") or item.get("beruf") or "",
-        company=item.get("arbeitgeber") or "",
+        title=item.get("titel") or item.get("stellenangebotsTitel") or item.get("beruf") or "",
+        company=company,
         location=location,
         url=url,
-        posted=(item.get("aktuelleVeroeffentlichungsdatum") or "")[:10],
+        posted=posted,
         extra={"refnr": refnr, "ba_page": f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{refnr}"},
     )
+
+
+BA_SEARCH_PATHS = ["pc/v4/jobs", "pc/v6/jobs", "pc/v4/app/jobs"]
+_ba_path: list[str] = []   # the first path that answered, reused for the rest of the run
+
+
+def _ba_items(data: dict | None) -> list[dict]:
+    if not data:
+        return []
+    for key in ("stellenangebote", "jobs", "ergebnisse", "content"):
+        if isinstance(data.get(key), list):
+            return data[key]
+    return []
 
 
 def fetch_ba(session: requests.Session, query: str, days: int, wo: str | None = None,
@@ -81,8 +116,17 @@ def fetch_ba(session: requests.Session, query: str, days: int, wo: str | None = 
             params["umkreis"] = umkreis or 25
         if home_office:
             params["arbeitszeit"] = "ho"
-        data = _get(session, f"{BA_BASE}/pc/v4/jobs", params=params, headers=BA_HEADERS)
-        items = (data or {}).get("stellenangebote") or []
+        paths = _ba_path or BA_SEARCH_PATHS
+        data, items = None, []
+        for path in paths:
+            data = _get(session, f"{BA_BASE}/{path}", name="bundesagentur", params=params, headers=BA_HEADERS)
+            items = _ba_items(data)
+            if data is not None:
+                if not _ba_path:
+                    _ba_path.append(path)
+                    _note("bundesagentur", path=path, keys=sorted(data.keys())[:10])
+                break
+        _note("bundesagentur", items=STATUS.get("bundesagentur", {}).get("items", 0) + len(items))
         jobs += [j for j in map(ba_job_from_item, items) if j]
         if len(items) < 50:
             break
@@ -96,7 +140,7 @@ def fetch_ba_details(session: requests.Session, job: Job) -> None:
     if not refnr:
         return
     code = base64.b64encode(refnr.encode()).decode()
-    data = _get(session, f"{BA_BASE}/pc/v4/jobdetails/{code}", headers=BA_HEADERS)
+    data = _get(session, f"{BA_BASE}/pc/v4/jobdetails/{code}", name="ba_details", headers=BA_HEADERS)
     if data:
         job.description = data.get("stellenangebotsBeschreibung") or data.get("stellenbeschreibung") or ""
         if data.get("arbeitszeitHeimarbeit") or "heim" in str(data.get("arbeitszeitmodelle", "")).lower():
@@ -129,10 +173,11 @@ def fetch_arbeitnow(session: requests.Session, days: int, max_pages: int = 5) ->
     cutoff = datetime.now(timezone.utc).timestamp() - days * 86400
     jobs: list[Job] = []
     for page in range(1, max_pages + 1):
-        data = _get(session, ARBEITNOW, params={"page": page})
+        data = _get(session, ARBEITNOW, name="arbeitnow", params={"page": page})
         items = (data or {}).get("data") or []
         fresh = [i for i in items if (i.get("created_at") or 0) >= cutoff]
         jobs += [j for j in map(arbeitnow_job_from_item, fresh) if j]
+        _note("arbeitnow", items=len(jobs))
         # sorted newest first: stop once a page reaches older jobs
         if len(fresh) < len(items) or not (data or {}).get("links", {}).get("next"):
             break

@@ -42,7 +42,7 @@ Everything is in [`config.yaml`](config.yaml): search terms, locations and radiu
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                          # 12 tests on saved sample data
+python -m pytest -q                          # tests on saved sample data
 python -m radar.main --offline tests/fixtures   # try it without internet
 python -m radar.main --days 7                # live run, look back a week
 ```

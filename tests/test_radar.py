@@ -37,7 +37,7 @@ def test_language_guess():
 @pytest.mark.parametrize("title,desc,why", [
     ("Werkstudent Projektmanagement", "Pflichtpraktikum im Rahmen des Studiums", "pflichtpraktikum"),
     ("Werkstudent IT", "Projekte für die Bundeswehr", "bundeswehr"),
-    ("Praktikant Data Science", "Werkstudent oder Praktikum", "title: praktik"),
+    ("Werkstudent / Praktikant Data Science", "Werkstudent oder Praktikum", "title: praktik"),
     ("Senior Werkstudent Data", "", "title: senior"),
     ("Data Engineer", "Full time role", "not a student job"),
 ])
@@ -85,3 +85,38 @@ def test_offline_run_end_to_end(tmp_path):
     again = run(CFG, collect_offline(FIX), today="2026-12-31",
                 data_dir=tmp_path / "d", results_dir=tmp_path / "r")
     assert again == []
+
+
+# ---- cases from the first live run (30 Dec 2026) ----
+
+def test_student_word_only_in_ad_text_is_not_enough():
+    r = score(job("Customer Success Manager (m/w/d)", EN + " We also hire working students."), CFG)
+    assert not r.keep and r.dropped_because == "not a student job"
+
+
+def test_student_in_job_type_counts():
+    j = job("Operations Assistant", EN)
+    j.extra["job_types"] = ["Werkstudent"]
+    assert score(j, CFG).keep
+
+
+@pytest.mark.parametrize("place,url", [
+    ("Amsterdam, Noord-Holland, Nederland", "https://www.arbeitnow.nl/jobs/x"),
+    ("Utrecht, Netherlands", "https://www.arbeitnow.com/jobs/x"),
+    ("Wien", "https://www.arbeitnow.com/jobs/x"),
+])
+def test_outside_germany_dropped(place, url):
+    j = job("Working Student Data Analytics", EN, location=place)
+    j.url = url
+    r = score(j, CFG)
+    assert not r.keep and r.dropped_because == "outside Germany"
+
+
+def test_business_development_is_not_software():
+    r = score(job("Werkstudent Business Development Marketing", EN), CFG)
+    assert "Software Dev" not in r.fields
+
+
+def test_trainee_dropped():
+    r = score(job("Werkstudent / Trainee Event & Marketing", EN), CFG)
+    assert not r.keep

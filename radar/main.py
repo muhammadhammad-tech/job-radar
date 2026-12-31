@@ -21,7 +21,7 @@ import requests
 import yaml
 
 from .score import Result, score
-from .sources import (Job, arbeitnow_job_from_item, ba_job_from_item, fetch_arbeitnow,
+from .sources import (STATUS, Job, arbeitnow_job_from_item, ba_job_from_item, fetch_arbeitnow,
                       fetch_ba, fetch_ba_details)
 from .text import clean, found
 
@@ -202,6 +202,9 @@ def main(argv: list[str] | None = None) -> int:
         session = requests.Session()
         jobs, details = collect_live(cfg, days), (lambda j: fetch_ba_details(session, j))
     results = run(cfg, jobs, fetch_details=details)
+    if not a.offline:
+        (ROOT / "data" / "source_status.json").write_text(json.dumps(STATUS, indent=2, ensure_ascii=False))
+        log.info("Source status: %s", json.dumps(STATUS, ensure_ascii=False))
     print(f"{len(results)} new matches. Report: results/latest.md")
     return 0
 

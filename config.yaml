@@ -37,6 +37,30 @@ student_terms:
   - student job
   - studentenjob
 
+# Place or link naming another country -> job is dropped (Arbeitnow also lists NL, AT, CH, UK)
+outside_germany:
+  - netherlands
+  - nederland
+  - niederlande
+  - amsterdam
+  - rotterdam
+  - utrecht
+  - arbeitnow.nl
+  - arbeitnow.co.uk
+  - austria
+  - österreich
+  - wien
+  - vienna
+  - switzerland
+  - schweiz
+  - zürich
+  - zurich
+  - united kingdom
+  - london
+  - poland
+  - spain
+  - portugal
+
 # Any of these anywhere -> job is dropped
 hard_excludes:
   - pflichtpraktikum
@@ -63,6 +87,7 @@ title_excludes:
   - teamleiter
   - teamlead
   - ausbildung
+  - trainee
   - duales studium
   - verkauf*
   - lager*
@@ -103,7 +128,6 @@ fields:
     - agile
     - it-projekt
     - prozessmanagement
-    - process
     - digitalisier*
     - digitalization
     - digital transformation
@@ -123,7 +147,7 @@ fields:
     - software*
     - entwickl*
     - developer
-    - development
+    - software development
     - backend
     - frontend
     - full stack
