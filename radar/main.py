@@ -59,8 +59,8 @@ def collect_live(cfg: dict, days: int) -> list[Job]:
         for loc in s["ba_locations"]:
             jobs += fetch_ba(session, q, days, wo=loc["wo"], umkreis=loc["umkreis"])
             time.sleep(0.3)
-    for q in s["ba_remote_queries"]:
-        jobs += fetch_ba(session, q, days, home_office=True, pages=3)
+    for q in s["ba_germany_queries"]:
+        jobs += fetch_ba(session, q, days, pages=6)
     log.info("Bundesagentur: %d results", len(jobs))
     an = fetch_arbeitnow(session, days)
     log.info("Arbeitnow: %d fresh jobs", len(an))
@@ -140,11 +140,11 @@ def run(cfg: dict, jobs: list[Job], fetch_details=None, today: str | None = None
     # quick title check before opening job pages (saves requests)
     def plausible(j: Job) -> bool:
         t = clean(j.title)
-        return not found(t, cfg["title_excludes"])
+        return bool(found(t, cfg["student_terms"])) and not found(t, cfg["title_excludes"])
 
     candidates = [j for j in fresh.values() if plausible(j)]
     if fetch_details:
-        need = [j for j in candidates if not j.description][: s["max_details"]]
+        need = [j for j in candidates if j.id.startswith("ba:") and not j.description][: s["max_details"]]
         for j in need:
             fetch_details(j)
             time.sleep(0.3)

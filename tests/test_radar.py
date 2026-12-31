@@ -1,7 +1,9 @@
+import json
 from pathlib import Path
 
 import pytest
 
+from radar import sources
 from radar.main import collect_offline, load_cfg, norm_key, run
 from radar.score import score
 from radar.sources import Job
@@ -120,3 +122,57 @@ def test_business_development_is_not_software():
 def test_trainee_dropped():
     r = score(job("Werkstudent / Trainee Event & Marketing", EN), CFG)
     assert not r.keep
+
+
+# ---- Bundesagentur v6 answer (format changed in autumn 2026) ----
+
+V6_ITEM = {
+    "referenznummer": "10000-1-S", "stellenangebotsTitel": "Werkstudent Data & KI (m/w/d)",
+    "firma": "Muster GmbH", "homeofficemoeglich": True, "datumErsteVeroeffentlichung": "2026-12-30",
+    "stellenlokationen": [{"adresse": {"ort": "Koblenz am Rhein", "region": "RHEINLAND-PFALZ",
+                                       "land": "DEUTSCHLAND"}}],
+}
+
+
+class FakeSession:
+    """Answers each GET with the next prepared (status, json) pair."""
+    def __init__(self, *answers):
+        self.answers, self.urls = list(answers), []
+
+    def get(self, url, params=None, **kw):
+        import requests
+        r = requests.Response()
+        r.url = requests.Request("GET", url, params=params).prepare().url
+        self.urls.append(r.url)
+        r.status_code, body = self.answers.pop(0)
+        r._content = json.dumps(body).encode()
+        return r
+
+
+@pytest.fixture(autouse=True)
+def clean_state():
+    sources.STATUS.clear()
+    sources._ba_path.clear()
+
+
+def test_ba_v6_answer_is_read():
+    s = FakeSession((200, {"ergebnisliste": [V6_ITEM], "maxErgebnisse": 1, "page": 1, "size": 50}))
+    [j] = sources.fetch_ba(s, "Werkstudent", 2)
+    assert "/pc/v6/jobs" in s.urls[0]
+    assert (j.title, j.company) == ("Werkstudent Data & KI (m/w/d)", "Muster GmbH")
+    assert j.location == "Koblenz am Rhein, Rheinland-Pfalz"
+    assert j.remote and j.posted == "2026-12-30" and j.url.endswith("/10000-1-S")
+    assert score(j, CFG).keep
+    assert sources.STATUS["bundesagentur"]["items"] == 1
+
+
+def test_ba_job_abroad_is_dropped():
+    item = {**V6_ITEM, "stellenlokationen": [{"adresse": {"ort": "Linz", "land": "ÖSTERREICH"}}]}
+    assert score(sources.ba_job_from_item(item), CFG).dropped_because == "outside Germany"
+
+
+def test_ba_empty_answer_is_fine_but_unknown_format_warns():
+    sources.fetch_ba(FakeSession((200, {"maxErgebnisse": 0})), "x", 2)
+    assert "warning" not in sources.STATUS["bundesagentur"]
+    sources.fetch_ba(FakeSession((200, {"maxErgebnisse": 9, "neuerName": [V6_ITEM]})), "x", 2)
+    assert "warning" in sources.STATUS["bundesagentur"]

@@ -63,5 +63,5 @@ On GitHub it runs by itself every morning. To run it now: **Actions → Daily jo
 
 ## Limits
 
-- The Bundesagentur search results carry no job text, so the full ad is fetched for up to 80 jobs a day; the rest are scored on title and place only.
+- The Bundesagentur search results carry no job text, so the full ad is fetched for up to 150 jobs a day; the rest are scored on title and place only.
 - The language check reads keywords and common words; an ad that says nothing about German is marked "unclear".

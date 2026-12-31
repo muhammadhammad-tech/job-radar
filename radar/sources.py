@@ -67,46 +67,63 @@ def _get(session: requests.Session, url: str, name: str = "", **kw) -> dict | No
 
 # ---------- Bundesagentur für Arbeit ----------
 
+def _yes(value) -> bool:
+    return value is True or str(value).strip().lower() in ("true", "ja", "1")
+
+
+def _ba_place(item: dict) -> str:
+    """v6: stellenlokationen[].adresse, with region and country in capitals. v4: arbeitsort."""
+    places = item.get("stellenlokationen") or []
+    if places:
+        a = (places[0] or {}).get("adresse") or {}
+        land = str(a.get("land") or "").title()
+        parts = [a.get("ort"), str(a.get("region") or "").title(),
+                 land if land not in ("", "Deutschland") else ""]
+    else:
+        a = item.get("arbeitsort") or (item.get("arbeitsorte") or [{}])[0] or {}
+        parts = [a.get("ort"), a.get("region")]
+    return ", ".join(p for p in parts if p)
+
+
 def ba_job_from_item(item: dict) -> Job | None:
-    """Works for the v4 and v6 search answers (field names differ a little)."""
+    """Works for v6 search answers (autumn 2026) and the older v4 field names."""
     refnr = item.get("refnr") or item.get("referenznummer")
     if not refnr:
         return None
-    place = item.get("arbeitsort") or (item.get("arbeitsorte") or [{}])[0] or {}
-    location = ", ".join(x for x in [place.get("ort"), place.get("region")] if x)
-    company = item.get("arbeitgeber") or item.get("arbeitgeberName") or ""
+    company = item.get("firma") or item.get("arbeitgeber") or item.get("arbeitgeberName") or ""
     if isinstance(company, dict):
         company = company.get("name") or ""
-    posted = (item.get("aktuelleVeroeffentlichungsdatum") or item.get("veroeffentlichungsdatum")
-              or item.get("eintrittsdatum") or "")[:10]
-    url = item.get("externeUrl") or f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{refnr}"
+    posted = str(item.get("datumErsteVeroeffentlichung") or item.get("aktuelleVeroeffentlichungsdatum")
+                 or item.get("veroeffentlichungsdatum") or "")[:10]
+    url = item.get("externeURL") or item.get("externeUrl") or f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{refnr}"
     return Job(
         id=f"ba:{refnr}",
         source="Bundesagentur",
-        title=item.get("titel") or item.get("stellenangebotsTitel") or item.get("beruf") or "",
+        title=item.get("stellenangebotsTitel") or item.get("titel") or item.get("beruf") or "",
         company=company,
-        location=location,
+        location=_ba_place(item),
         url=url,
         posted=posted,
+        remote=_yes(item.get("homeofficemoeglich")),
         extra={"refnr": refnr, "ba_page": f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{refnr}"},
     )
 
 
-BA_SEARCH_PATHS = ["pc/v4/jobs", "pc/v6/jobs", "pc/v4/app/jobs"]
+BA_SEARCH_PATHS = ["pc/v6/jobs", "pc/v4/jobs"]   # v4 has answered 403 since autumn 2026
 _ba_path: list[str] = []   # the first path that answered, reused for the rest of the run
 
 
 def _ba_items(data: dict | None) -> list[dict]:
     if not data:
         return []
-    for key in ("stellenangebote", "jobs", "ergebnisse", "content"):
+    for key in ("ergebnisliste", "stellenangebote", "jobs", "ergebnisse", "content"):
         if isinstance(data.get(key), list):
             return data[key]
     return []
 
 
 def fetch_ba(session: requests.Session, query: str, days: int, wo: str | None = None,
-             umkreis: int | None = None, home_office: bool = False, pages: int = 2) -> list[Job]:
+             umkreis: int | None = None, pages: int = 2) -> list[Job]:
     jobs: list[Job] = []
     for page in range(1, pages + 1):
         params = {"was": query, "veroeffentlichtseit": days, "angebotsart": 1,
@@ -114,8 +131,6 @@ def fetch_ba(session: requests.Session, query: str, days: int, wo: str | None = 
         if wo:
             params["wo"] = wo
             params["umkreis"] = umkreis or 25
-        if home_office:
-            params["arbeitszeit"] = "ho"
         paths = _ba_path or BA_SEARCH_PATHS
         data, items = None, []
         for path in paths:
@@ -126,6 +141,8 @@ def fetch_ba(session: requests.Session, query: str, days: int, wo: str | None = 
                     _ba_path.append(path)
                     _note("bundesagentur", path=path, keys=sorted(data.keys())[:10])
                 break
+        if page == 1 and (data or {}).get("maxErgebnisse") and not items:
+            _note("bundesagentur", warning="jobs were found but not read: the answer format may have changed")
         _note("bundesagentur", items=STATUS.get("bundesagentur", {}).get("items", 0) + len(items))
         jobs += [j for j in map(ba_job_from_item, items) if j]
         if len(items) < 50:
@@ -143,7 +160,7 @@ def fetch_ba_details(session: requests.Session, job: Job) -> None:
     data = _get(session, f"{BA_BASE}/pc/v4/jobdetails/{code}", name="ba_details", headers=BA_HEADERS)
     if data:
         job.description = data.get("stellenangebotsBeschreibung") or data.get("stellenbeschreibung") or ""
-        if data.get("arbeitszeitHeimarbeit") or "heim" in str(data.get("arbeitszeitmodelle", "")).lower():
+        if _yes(data.get("arbeitszeitHeimarbeit")) or _yes(data.get("homeofficemoeglich")) or "heim" in str(data.get("arbeitszeitmodelle", "")).lower():
             job.remote = True
 
 

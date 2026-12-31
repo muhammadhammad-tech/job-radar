@@ -8,7 +8,7 @@ search:
   max_age_days: 14        # never report jobs posted longer ago than this
   min_score: 4             # jobs below this score are not reported
   max_report: 25           # most jobs in one daily report
-  max_details: 80          # most job pages opened for full text per run
+  max_details: 150         # most job pages opened for full text per run
 
   # Bundesagentur für Arbeit: each query runs at each location
   ba_queries:
@@ -23,7 +23,7 @@ search:
     - {wo: Koblenz, umkreis: 50}
     - {wo: Bonn, umkreis: 25}
     - {wo: Köln, umkreis: 25}
-  ba_remote_queries:        # searched Germany-wide, home office only
+  ba_germany_queries:       # searched Germany-wide; home office is read from each job
     - Werkstudent
     - Working Student
 
