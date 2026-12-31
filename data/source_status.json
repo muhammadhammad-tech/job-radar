@@ -1,0 +1,21 @@
+{
+  "bundesagentur": {
+    "last_http": 200,
+    "last_url": "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs?was=Working+Student&veroeffentlichtseit=2&angebotsart=1&page=1&size=50&pav=false&arbeitszeit=ho",
+    "error_body": " ",
+    "path": "pc/v6/jobs",
+    "keys": [
+      "facetten",
+      "maxErgebnisse",
+      "page",
+      "size",
+      "woOutput"
+    ],
+    "items": 0
+  },
+  "arbeitnow": {
+    "last_http": 200,
+    "last_url": "https://www.arbeitnow.com/api/job-board-api?page=2",
+    "items": 567
+  }
+}
