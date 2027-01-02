@@ -14,11 +14,11 @@
   },
   "arbeitnow": {
     "last_http": 200,
-    "last_url": "https://www.arbeitnow.com/api/job-board-api?page=2",
-    "items": 560
+    "last_url": "https://www.arbeitnow.com/api/job-board-api?page=1",
+    "items": 293
   },
   "ba_details": {
     "last_http": 200,
-    "last_url": "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobdetails/MTUzNTYtNDQ2NTc5MDQtMTIzMS1T"
+    "last_url": "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobdetails/MTAwMDEtMTAwNDIxNDgzNy1T"
   }
 }
